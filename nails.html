@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>穿戴甲库存管理</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+:root {
+  --bg: #f5f5f5; --card: #fff; --primary: #ff7eb3; --primary-dark: #e9608a;
+  --text: #333; --text2: #666; --text3: #999; --border: #e8e8e8;
+  --tag-bg: #f0f0f0; --tag-active: #ff7eb3; --tag-active-text: #fff;
+  --danger: #ff4d4f; --shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 80px; }
+.header { position: sticky; top:0; z-index:100; background: var(--card); padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; box-shadow: var(--shadow); }
+.header h1 { font-size: 18px; }
+.header-btns { display: flex; gap: 8px; }
+.btn { padding: 8px 16px; border: none; border-radius: 20px; font-size: 14px; cursor: pointer; transition: all .2s; }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:active { background: var(--primary-dark); }
+.btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text2); }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-sm { padding: 4px 12px; font-size: 12px; }
+.btn-icon { width: 36px; height: 36px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 18px; }
+
+/* Search & Filter Bar */
+.search-bar { padding: 12px 16px; background: var(--card); border-bottom: 1px solid var(--border); }
+.search-input { width: 100%; padding: 10px 16px; border: 1px solid var(--border); border-radius: 20px; font-size: 14px; outline: none; background: var(--bg); }
+.search-input:focus { border-color: var(--primary); }
+.filter-bar { padding: 8px 16px; background: var(--card); border-bottom: 1px solid var(--border); display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.filter-bar::-webkit-scrollbar { display: none; }
+.filter-chip { flex-shrink: 0; padding: 6px 14px; border-radius: 16px; font-size: 12px; background: var(--tag-bg); color: var(--text2); cursor: pointer; border: none; white-space: nowrap; }
+.filter-chip.active { background: var(--primary); color: #fff; }
+
+/* Product Grid */
+.product-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; padding: 12px 16px; }
+@media(min-width:768px) { .product-grid { grid-template-columns: repeat(3, 1fr); } }
+@media(min-width:1024px) { .product-grid { grid-template-columns: repeat(4, 1fr); } }
+.product-card { background: var(--card); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); cursor: pointer; transition: transform .2s; }
+.product-card:active { transform: scale(0.98); }
+.product-img { width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--bg); display: block; }
+.product-info { padding: 10px; }
+.product-name { font-size: 13px; font-weight: 500; margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.product-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.product-tag { font-size: 10px; padding: 2px 6px; border-radius: 8px; background: var(--tag-bg); color: var(--text3); }
+.product-price { font-size: 16px; font-weight: 600; color: var(--primary); }
+.product-stock { font-size: 11px; color: var(--text3); }
+.no-data { text-align: center; padding: 60px 20px; color: var(--text3); }
+
+/* FAB */
+.fab { position: fixed; bottom: 24px; right: 24px; width: 56px; height: 56px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 28px; border: none; box-shadow: 0 4px 12px rgba(255,126,179,0.4); cursor: pointer; z-index: 90; display: flex; align-items: center; justify-content: center; }
+.fab:active { transform: scale(0.95); }
+
+/* Modal */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; display: none; }
+.modal-overlay.show { display: block; }
+.modal { position: fixed; inset: 0; background: var(--bg); z-index: 201; display: none; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.modal.show { display: block; }
+.modal-header { position: sticky; top: 0; z-index: 10; background: var(--card); padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; box-shadow: var(--shadow); }
+.modal-header h2 { font-size: 16px; }
+.modal-body { padding: 16px; padding-bottom: 100px; }
+
+/* Form */
+.form-section { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+.form-section-title { font-size: 15px; font-weight: 600; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
+.form-section-title span { font-size: 12px; color: var(--text3); font-weight: normal; }
+.form-row { margin-bottom: 12px; }
+.form-label { font-size: 13px; color: var(--text2); margin-bottom: 6px; display: block; }
+.form-input { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; outline: none; }
+.form-input:focus { border-color: var(--primary); }
+
+/* Image Upload */
+.img-upload { width: 100%; aspect-ratio: 1; border: 2px dashed var(--border); border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; position: relative; overflow: hidden; background: var(--bg); }
+.img-upload img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.img-upload-text { color: var(--text3); font-size: 14px; }
+.img-upload-icon { font-size: 32px; color: var(--text3); margin-bottom: 8px; }
+.img-upload input { display: none; }
+
+/* Tags */
+.tag-group { display: flex; flex-wrap: wrap; gap: 8px; }
+.tag-item { padding: 6px 14px; border-radius: 16px; font-size: 13px; background: var(--tag-bg); color: var(--text2); cursor: pointer; border: none; transition: all .2s; user-select: none; }
+.tag-item.selected { background: var(--tag-active); color: var(--tag-active-text); }
+.tag-item:active { transform: scale(0.95); }
+.tag-add { padding: 6px 14px; border-radius: 16px; font-size: 13px; background: var(--tag-bg); color: var(--text3); cursor: pointer; border: 1px dashed var(--border); }
+
+/* Detail View */
+.detail-img { width: 100%; max-height: 400px; object-fit: contain; background: #000; display: block; }
+.detail-section { background: var(--card); border-radius: 12px; padding: 16px; margin: 12px 16px; }
+.detail-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.detail-row:last-child { border-bottom: none; }
+.detail-label { font-size: 13px; color: var(--text2); }
+.detail-value { font-size: 14px; font-weight: 500; }
+.detail-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.detail-tag { padding: 4px 10px; border-radius: 12px; font-size: 12px; background: var(--tag-bg); color: var(--text2); }
+.detail-actions { display: flex; gap: 12px; padding: 16px; }
+.detail-actions .btn { flex: 1; padding: 12px; font-size: 15px; }
+
+/* Filter Modal */
+.filter-section { margin-bottom: 16px; }
+.filter-title { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+.filter-actions { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); padding: 12px 16px; box-shadow: 0 -2px 8px rgba(0,0,0,0.08); display: flex; gap: 12px; z-index: 10; }
+.filter-actions .btn { flex: 1; padding: 12px; font-size: 15px; }
+
+/* Stats */
+.stats-bar { padding: 8px 16px; background: var(--card); border-bottom: 1px solid var(--border); display: flex; justify-content: space-around; }
+.stat-item { text-align: center; }
+.stat-num { font-size: 18px; font-weight: 600; color: var(--primary); }
+.stat-label { font-size: 11px; color: var(--text3); }
+
+/* Export/Import */
+.data-actions { padding: 16px; display: flex; gap: 12px; }
+.data-actions .btn { flex: 1; }
+
+/* Toast */
+.toast { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); padding: 10px 24px; background: rgba(0,0,0,0.75); color: #fff; border-radius: 20px; font-size: 14px; z-index: 999; display: none; }
+.toast.show { display: block; animation: fadeInOut 2s ease; }
+@keyframes fadeInOut { 0%{opacity:0;transform:translateX(-50%) translateY(-10px)} 15%{opacity:1;transform:translateX(-50%) translateY(0)} 85%{opacity:1} 100%{opacity:0} }
+</style>
+</head>
+<body>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Main View -->
+<div id="mainView">
+  <div class="header">
+    <h1>穿戴甲库存</h1>
+    <div class="header-btns">
+      <button class="btn btn-outline btn-sm" onclick="showFilterModal()">筛选</button>
+      <button class="btn btn-outline btn-sm" onclick="showDataModal()">数据</button>
+    </div>
+  </div>
+  <div class="search-bar">
+    <input class="search-input" id="searchInput" placeholder="搜索编号或名称..." oninput="renderProducts()">
+  </div>
+  <div class="stats-bar" id="statsBar"></div>
+  <div id="activeFilters" style="display:none; padding:8px 16px; background:var(--card); border-bottom:1px solid var(--border);">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <span style="font-size:12px;color:var(--text3);" id="filterCountText"></span>
+      <button class="btn btn-sm btn-outline" onclick="clearAllFilters()">清除筛选</button>
+    </div>
+  </div>
+  <div class="product-grid" id="productGrid"></div>
+  <div class="no-data" id="noData" style="display:none;">
+    <div style="font-size:48px;margin-bottom:12px;">💅</div>
+    <div>还没有产品，点击下方按钮添加</div>
+  </div>
+  <button class="fab" onclick="showAddModal()">+</button>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal" id="editModal">
+  <div class="modal-header">
+    <button class="btn btn-sm btn-outline" onclick="closeEditModal()">取消</button>
+    <h2 id="editTitle">添加产品</h2>
+    <button class="btn btn-sm btn-primary" onclick="saveProduct()">保存</button>
+  </div>
+  <div class="modal-body">
+    <!-- Image -->
+    <div class="form-section">
+      <div class="img-upload" id="imgUpload" onclick="document.getElementById('imgInput').click()">
+        <div class="img-upload-icon">📷</div>
+        <div class="img-upload-text">点击上传图片</div>
+        <input type="file" id="imgInput" accept="image/*" onchange="handleImageUpload(event)">
+      </div>
+    </div>
+
+    <!-- Basic Info -->
+    <div class="form-section">
+      <div class="form-section-title">基本信息</div>
+      <div class="form-row">
+        <label class="form-label">产品编号 *</label>
+        <input class="form-input" id="productSku" placeholder="如: A001">
+      </div>
+      <div class="form-row">
+        <label class="form-label">产品名称</label>
+        <input class="form-input" id="productName" placeholder="如: 粉色猫眼法式">
+      </div>
+      <div class="form-row">
+        <label class="form-label">价格 (元)</label>
+        <input class="form-input" id="productPrice" type="number" step="0.01" placeholder="0.00">
+      </div>
+      <div class="form-row">
+        <label class="form-label">库存数量</label>
+        <input class="form-input" id="productQty" type="number" value="1" min="0">
+      </div>
+      <div class="form-row">
+        <label class="form-label">备注</label>
+        <input class="form-input" id="productNote" placeholder="可选备注">
+      </div>
+    </div>
+
+    <!-- Dimension Tags - dynamically generated -->
+    <div id="dimensionSections"></div>
+  </div>
+</div>
+
+<!-- Detail Modal -->
+<div class="modal" id="detailModal">
+  <div class="modal-header">
+    <button class="btn btn-sm btn-outline" onclick="closeDetailModal()">返回</button>
+    <h2>产品详情</h2>
+    <button class="btn btn-sm btn-primary" onclick="editCurrentProduct()">编辑</button>
+  </div>
+  <div id="detailContent"></div>
+</div>
+
+<!-- Filter Modal -->
+<div class="modal" id="filterModal">
+  <div class="modal-header">
+    <button class="btn btn-sm btn-outline" onclick="closeFilterModal()">取消</button>
+    <h2>筛选</h2>
+    <div></div>
+  </div>
+  <div class="modal-body" id="filterSections" style="padding-bottom:80px;"></div>
+  <div class="filter-actions">
+    <button class="btn btn-outline" onclick="clearAllFilters();closeFilterModal();">重置</button>
+    <button class="btn btn-primary" onclick="applyFilters()">确认筛选</button>
+  </div>
+</div>
+
+<!-- Data Modal -->
+<div class="modal" id="dataModal">
+  <div class="modal-header">
+    <button class="btn btn-sm btn-outline" onclick="closeDataModal()">返回</button>
+    <h2>数据管理</h2>
+    <div></div>
+  </div>
+  <div class="modal-body">
+    <div class="form-section">
+      <div class="form-section-title">导出/导入</div>
+      <p style="font-size:13px;color:var(--text3);margin-bottom:12px;">导出数据可备份到其他设备，导入可恢复数据</p>
+      <div class="data-actions" style="padding:0;">
+        <button class="btn btn-primary" onclick="exportData()">导出数据</button>
+        <button class="btn btn-outline" onclick="document.getElementById('importInput').click()">导入数据</button>
+        <input type="file" id="importInput" accept=".json" style="display:none" onchange="importData(event)">
+      </div>
+    </div>
+    <div class="form-section">
+      <div class="form-section-title" style="color:var(--danger);">危险操作</div>
+      <button class="btn btn-danger" onclick="clearAllData()">清空所有数据</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== Dimension Definitions =====
+const DIMENSIONS = [
+  {
+    key: 'size', name: '尺码',
+    tags: ['XS', 'S', 'M', 'L']
+  },
+  {
+    key: 'style', name: '款式',
+    tags: ['纯色','猫眼','微笑猫眼','法式','绘画','海螺法式','交叉法式','镭射','磨砂','双色猫眼','头套kitty','追光猫眼']
+  },
+  {
+    key: 'catEyeColor', name: '猫眼颜色',
+    tags: ['紫色','香槟色','银色','粉色','芭乐','玻璃珠','彩虹猫眼','黑色','橘色','绿色','蓝色','石榴红','深蓝色','小香风']
+  },
+  {
+    key: 'nailShape', name: '甲型',
+    tags: ['豆豆甲(16mm)','小短梯(16)','长椭圆(30)','长梯(30)','短椭圆(19)','短梯(20)','细狗尖(35)','杏仁(22)','新中方(20)','新中椭(24)','游戏甲(2.5+3.0)','中椭圆(23)','中梯(25)']
+  },
+  {
+    key: 'element', name: '元素',
+    tags: ['钻','鱼尾','蝴蝶','小黄花','爱心','贝壳','玻璃珠','布契拉提','豹纹','纯色','雕花','法式','蝴蝶结','蝴蝶钻','花朵','锦鲤','kitty','蕾丝','玫瑰','猫','苹果','圣诞','手绘花','水母','少女','蛇','天鹅','糖葫芦','兔子','小白花','西瓜','熊猫','细闪','醒狮','眼泪','晕染','樱桃','竹子','紫钻']
+  },
+  {
+    key: 'purpose', name: '用途',
+    tags: ['日常','圣诞','新年','游戏甲','展示甲']
+  },
+  {
+    key: 'style1', name: '风格',
+    tags: ['温柔','渐变','轻奢','清新','高级感','古风','金属','简约','精致','可爱','梦幻','沙滩风','甜酷','优雅']
+  },
+  {
+    key: 'frenchColor', name: '法式颜色',
+    tags: ['紫法','白法','粉法','红法','黑法','黄法','金法','蓝法','绿法','银法']
+  }
+];
+
+// ===== IndexedDB =====
+const DB_NAME = 'NailsDB';
+const DB_VERSION = 1;
+let db = null;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = (e) => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('products')) {
+        const store = d.createObjectStore('products', { keyPath: 'id' });
+        store.createIndex('sku', 'sku', { unique: false });
+      }
+      if (!d.objectStoreNames.contains('customTags')) {
+        d.createObjectStore('customTags', { keyPath: 'key' });
+      }
+    };
+    req.onsuccess = (e) => { db = e.target.result; resolve(db); };
+    req.onerror = (e) => reject(e);
+  });
+}
+
+function dbGet(store, key) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).get(key);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = reject;
+  });
+}
+
+function dbGetAll(store) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = reject;
+  });
+}
+
+function dbPut(store, data) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    tx.objectStore(store).put(data);
+    tx.oncomplete = () => resolve();
+    tx.onerror = reject;
+  });
+}
+
+function dbDelete(store, key) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    tx.objectStore(store).delete(key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = reject;
+  });
+}
+
+function dbClear(store) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    tx.objectStore(store).clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = reject;
+  });
+}
+
+// ===== State =====
+let allProducts = [];
+let editingId = null;
+let currentImage = null;
+let selectedTags = {};
+let filterTags = {};
+let currentDetailId = null;
+let customTagsMap = {};
+
+// ===== Init =====
+async function init() {
+  await openDB();
+  await loadCustomTags();
+  allProducts = await dbGetAll('products');
+  allProducts.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  renderProducts();
+  buildDimensionSections();
+  buildFilterSections();
+  updateStats();
+}
+
+async function loadCustomTags() {
+  const items = await dbGetAll('customTags');
+  items.forEach(item => { customTagsMap[item.key] = item.tags || []; });
+}
+
+function getTagsForDim(dim) {
+  return [...dim.tags, ...(customTagsMap[dim.key] || [])];
+}
+
+// ===== Render Products =====
+function renderProducts() {
+  const query = document.getElementById('searchInput').value.trim().toLowerCase();
+  let filtered = allProducts;
+
+  // Search
+  if (query) {
+    filtered = filtered.filter(p =>
+      (p.sku || '').toLowerCase().includes(query) ||
+      (p.name || '').toLowerCase().includes(query)
+    );
+  }
+
+  // Filters
+  const hasFilters = Object.values(filterTags).some(arr => arr && arr.length > 0);
+  if (hasFilters) {
+    filtered = filtered.filter(p => {
+      for (const [dimKey, fTags] of Object.entries(filterTags)) {
+        if (!fTags || fTags.length === 0) continue;
+        const pTags = (p.tags && p.tags[dimKey]) || [];
+        if (!fTags.some(ft => pTags.includes(ft))) return false;
+      }
+      return true;
+    });
+    document.getElementById('activeFilters').style.display = 'block';
+    document.getElementById('filterCountText').textContent = `已筛选 ${filtered.length} 个产品`;
+  } else {
+    document.getElementById('activeFilters').style.display = 'none';
+  }
+
+  const grid = document.getElementById('productGrid');
+  const noData = document.getElementById('noData');
+
+  if (filtered.length === 0) {
+    grid.innerHTML = '';
+    noData.style.display = 'block';
+    return;
+  }
+  noData.style.display = 'none';
+
+  grid.innerHTML = filtered.map(p => {
+    const mainTags = [];
+    if (p.tags) {
+      for (const dim of DIMENSIONS) {
+        const t = p.tags[dim.key];
+        if (t && t.length) mainTags.push(...t.slice(0, 1));
+      }
+    }
+    const tagsHtml = mainTags.slice(0, 4).map(t => `<span class="product-tag">${t}</span>`).join('');
+    return `<div class="product-card" onclick="showDetail('${p.id}')">
+      ${p.image ? `<img class="product-img" src="${p.image}" alt="">` : `<div class="product-img" style="display:flex;align-items:center;justify-content:center;font-size:40px;">💅</div>`}
+      <div class="product-info">
+        <div class="product-name">${p.sku || '无编号'}${p.name ? ' - ' + p.name : ''}</div>
+        <div class="product-tags">${tagsHtml}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div class="product-price">${p.price ? '¥' + p.price : '未定价'}</div>
+          <div class="product-stock">库存: ${p.qty ?? 1}</div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function updateStats() {
+  const total = allProducts.length;
+  const priced = allProducts.filter(p => p.price > 0).length;
+  const totalStock = allProducts.reduce((s, p) => s + (p.qty || 0), 0);
+  document.getElementById('statsBar').innerHTML = `
+    <div class="stat-item"><div class="stat-num">${total}</div><div class="stat-label">产品数</div></div>
+    <div class="stat-item"><div class="stat-num">${priced}</div><div class="stat-label">已定价</div></div>
+    <div class="stat-item"><div class="stat-num">${totalStock}</div><div class="stat-label">总库存</div></div>
+  `;
+}
+
+// ===== Image Upload =====
+function handleImageUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    // Compress image
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const MAX = 800;
+      let w = img.width, h = img.height;
+      if (w > MAX || h > MAX) {
+        if (w > h) { h = h * MAX / w; w = MAX; }
+        else { w = w * MAX / h; h = MAX; }
+      }
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      currentImage = canvas.toDataURL('image/jpeg', 0.7);
+      const upload = document.getElementById('imgUpload');
+      upload.innerHTML = `<img src="${currentImage}"><input type="file" id="imgInput" accept="image/*" onchange="handleImageUpload(event)">`;
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ===== Dimension Tag Sections =====
+function buildDimensionSections() {
+  const container = document.getElementById('dimensionSections');
+  container.innerHTML = DIMENSIONS.map(dim => {
+    const tags = getTagsForDim(dim);
+    return `<div class="form-section">
+      <div class="form-section-title">${dim.name} <span>${tags.length}个标签</span></div>
+      <div class="tag-group" id="tags_${dim.key}">
+        ${tags.map(t => `<button class="tag-item" data-dim="${dim.key}" data-tag="${t}" onclick="toggleTag(this)">${t}</button>`).join('')}
+        <button class="tag-add" onclick="addCustomTag('${dim.key}')">+</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleTag(el) {
+  const dim = el.dataset.dim;
+  const tag = el.dataset.tag;
+  if (!selectedTags[dim]) selectedTags[dim] = [];
+  const idx = selectedTags[dim].indexOf(tag);
+  if (idx >= 0) {
+    selectedTags[dim].splice(idx, 1);
+    el.classList.remove('selected');
+  } else {
+    selectedTags[dim].push(tag);
+    el.classList.add('selected');
+  }
+}
+
+async function addCustomTag(dimKey) {
+  const name = prompt('输入新标签名称:');
+  if (!name || !name.trim()) return;
+  const tag = name.trim();
+  if (!customTagsMap[dimKey]) customTagsMap[dimKey] = [];
+  if (customTagsMap[dimKey].includes(tag)) { toast('标签已存在'); return; }
+  customTagsMap[dimKey].push(tag);
+  await dbPut('customTags', { key: dimKey, tags: customTagsMap[dimKey] });
+  buildDimensionSections();
+  // Restore selected state
+  restoreSelectedTagsUI();
+  toast('已添加标签: ' + tag);
+}
+
+function restoreSelectedTagsUI() {
+  for (const [dim, tags] of Object.entries(selectedTags)) {
+    tags.forEach(tag => {
+      const el = document.querySelector(`#tags_${dim} [data-tag="${CSS.escape(tag)}"]`);
+      if (el) el.classList.add('selected');
+    });
+  }
+}
+
+// ===== Add/Edit Modal =====
+function showAddModal() {
+  editingId = null;
+  currentImage = null;
+  selectedTags = {};
+  document.getElementById('editTitle').textContent = '添加产品';
+  document.getElementById('productSku').value = '';
+  document.getElementById('productName').value = '';
+  document.getElementById('productPrice').value = '';
+  document.getElementById('productQty').value = '1';
+  document.getElementById('productNote').value = '';
+  const upload = document.getElementById('imgUpload');
+  upload.innerHTML = `<div class="img-upload-icon">📷</div><div class="img-upload-text">点击上传图片</div><input type="file" id="imgInput" accept="image/*" onchange="handleImageUpload(event)">`;
+  buildDimensionSections();
+  document.getElementById('editModal').classList.add('show');
+}
+
+function showEditModal(product) {
+  editingId = product.id;
+  currentImage = product.image || null;
+  selectedTags = JSON.parse(JSON.stringify(product.tags || {}));
+  document.getElementById('editTitle').textContent = '编辑产品';
+  document.getElementById('productSku').value = product.sku || '';
+  document.getElementById('productName').value = product.name || '';
+  document.getElementById('productPrice').value = product.price || '';
+  document.getElementById('productQty').value = product.qty ?? 1;
+  document.getElementById('productNote').value = product.note || '';
+
+  const upload = document.getElementById('imgUpload');
+  if (currentImage) {
+    upload.innerHTML = `<img src="${currentImage}"><input type="file" id="imgInput" accept="image/*" onchange="handleImageUpload(event)">`;
+  } else {
+    upload.innerHTML = `<div class="img-upload-icon">📷</div><div class="img-upload-text">点击上传图片</div><input type="file" id="imgInput" accept="image/*" onchange="handleImageUpload(event)">`;
+  }
+
+  buildDimensionSections();
+  restoreSelectedTagsUI();
+  document.getElementById('editModal').classList.add('show');
+}
+
+function closeEditModal() {
+  document.getElementById('editModal').classList.remove('show');
+}
+
+async function saveProduct() {
+  const sku = document.getElementById('productSku').value.trim();
+  if (!sku) { toast('请输入产品编号'); return; }
+
+  const product = {
+    id: editingId || ('p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+    sku,
+    name: document.getElementById('productName').value.trim(),
+    price: parseFloat(document.getElementById('productPrice').value) || 0,
+    qty: parseInt(document.getElementById('productQty').value) || 1,
+    note: document.getElementById('productNote').value.trim(),
+    image: currentImage,
+    tags: selectedTags,
+    createdAt: editingId ? (allProducts.find(p => p.id === editingId)?.createdAt || Date.now()) : Date.now(),
+    updatedAt: Date.now()
+  };
+
+  await dbPut('products', product);
+  allProducts = await dbGetAll('products');
+  allProducts.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  renderProducts();
+  updateStats();
+  closeEditModal();
+  toast(editingId ? '已更新' : '已添加');
+}
+
+// ===== Detail =====
+function showDetail(id) {
+  currentDetailId = id;
+  const p = allProducts.find(x => x.id === id);
+  if (!p) return;
+
+  let tagsHtml = '';
+  if (p.tags) {
+    for (const dim of DIMENSIONS) {
+      const t = p.tags[dim.key];
+      if (t && t.length) {
+        tagsHtml += `<div class="detail-row" style="flex-direction:column;align-items:flex-start;">
+          <div class="detail-label">${dim.name}</div>
+          <div class="detail-tags">${t.map(x => `<span class="detail-tag">${x}</span>`).join('')}</div>
+        </div>`;
+      }
+    }
+  }
+
+  document.getElementById('detailContent').innerHTML = `
+    ${p.image ? `<img class="detail-img" src="${p.image}">` : `<div style="height:200px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:60px;">💅</div>`}
+    <div class="detail-section">
+      <div class="detail-row">
+        <div class="detail-label">编号</div>
+        <div class="detail-value">${p.sku || '-'}</div>
+      </div>
+      <div class="detail-row">
+        <div class="detail-label">名称</div>
+        <div class="detail-value">${p.name || '-'}</div>
+      </div>
+      <div class="detail-row">
+        <div class="detail-label">价格</div>
+        <div class="detail-value" style="color:var(--primary);font-size:18px;">${p.price ? '¥' + p.price : '未定价'}</div>
+      </div>
+      <div class="detail-row">
+        <div class="detail-label">库存</div>
+        <div class="detail-value">${p.qty ?? 1}</div>
+      </div>
+      ${p.note ? `<div class="detail-row"><div class="detail-label">备注</div><div class="detail-value">${p.note}</div></div>` : ''}
+    </div>
+    ${tagsHtml ? `<div class="detail-section"><div class="form-section-title">维度标签</div>${tagsHtml}</div>` : ''}
+    <div class="detail-actions">
+      <button class="btn btn-primary" onclick="editCurrentProduct()">编辑</button>
+      <button class="btn btn-danger" onclick="deleteProduct('${p.id}')">删除</button>
+    </div>
+  `;
+  document.getElementById('detailModal').classList.add('show');
+}
+
+function closeDetailModal() {
+  document.getElementById('detailModal').classList.remove('show');
+}
+
+function editCurrentProduct() {
+  const p = allProducts.find(x => x.id === currentDetailId);
+  if (!p) return;
+  closeDetailModal();
+  showEditModal(p);
+}
+
+async function deleteProduct(id) {
+  if (!confirm('确定删除此产品？')) return;
+  await dbDelete('products', id);
+  allProducts = allProducts.filter(p => p.id !== id);
+  renderProducts();
+  updateStats();
+  closeDetailModal();
+  toast('已删除');
+}
+
+// ===== Filter =====
+function buildFilterSections() {
+  const container = document.getElementById('filterSections');
+  container.innerHTML = DIMENSIONS.map(dim => {
+    const tags = getTagsForDim(dim);
+    return `<div class="filter-section">
+      <div class="filter-title">${dim.name}</div>
+      <div class="tag-group">
+        ${tags.map(t => `<button class="tag-item ${(filterTags[dim.key] || []).includes(t) ? 'selected' : ''}" data-fdim="${dim.key}" data-ftag="${t}" onclick="toggleFilterTag(this)">${t}</button>`).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleFilterTag(el) {
+  const dim = el.dataset.fdim;
+  const tag = el.dataset.ftag;
+  if (!filterTags[dim]) filterTags[dim] = [];
+  const idx = filterTags[dim].indexOf(tag);
+  if (idx >= 0) { filterTags[dim].splice(idx, 1); el.classList.remove('selected'); }
+  else { filterTags[dim].push(tag); el.classList.add('selected'); }
+}
+
+function showFilterModal() {
+  buildFilterSections();
+  document.getElementById('filterModal').classList.add('show');
+}
+
+function closeFilterModal() {
+  document.getElementById('filterModal').classList.remove('show');
+}
+
+function applyFilters() {
+  renderProducts();
+  closeFilterModal();
+}
+
+function clearAllFilters() {
+  filterTags = {};
+  renderProducts();
+  buildFilterSections();
+}
+
+// ===== Data Management =====
+function showDataModal() { document.getElementById('dataModal').classList.add('show'); }
+function closeDataModal() { document.getElementById('dataModal').classList.remove('show'); }
+
+async function exportData() {
+  const products = await dbGetAll('products');
+  const custom = await dbGetAll('customTags');
+  const data = { products, customTags: custom, exportDate: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `nails_backup_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('数据已导出');
+}
+
+async function importData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  if (!confirm('导入将覆盖现有数据，确定继续？')) { event.target.value = ''; return; }
+  const reader = new FileReader();
+  reader.onload = async (e) => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (data.products) {
+        await dbClear('products');
+        for (const p of data.products) await dbPut('products', p);
+      }
+      if (data.customTags) {
+        await dbClear('customTags');
+        for (const t of data.customTags) await dbPut('customTags', t);
+      }
+      await loadCustomTags();
+      allProducts = await dbGetAll('products');
+      allProducts.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      renderProducts();
+      updateStats();
+      buildDimensionSections();
+      buildFilterSections();
+      toast('数据已导入');
+    } catch (err) {
+      toast('导入失败: 文件格式错误');
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+async function clearAllData() {
+  if (!confirm('确定清空所有数据？此操作不可恢复！')) return;
+  if (!confirm('再次确认：所有产品数据将被永久删除！')) return;
+  await dbClear('products');
+  await dbClear('customTags');
+  customTagsMap = {};
+  allProducts = [];
+  renderProducts();
+  updateStats();
+  buildDimensionSections();
+  toast('数据已清空');
+}
+
+// ===== Toast =====
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+// ===== Start =====
+init();
+</script>
+</body>
+</html>
